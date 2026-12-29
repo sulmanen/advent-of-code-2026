@@ -30,8 +30,10 @@ pub fn main(init: std.process.Init) !void {
     var file_reader = file.reader(io, &read_buf);
     const reader = &file_reader.interface;
 
+    var count: [999]u64 = @splat(0);
+
     while (true) {
-        var chunk: [3]u8 = undefined;
+        var chunk: [4]u8 = undefined;
         const n = try reader.readSliceShort(&chunk);
         if (n == 0) break;
 
@@ -47,10 +49,32 @@ pub fn main(init: std.process.Init) !void {
                 continue;
             },
         };
-        try stdout.print("{d}\n", .{number});
+        count[number] += 1;
     }
+    const firstIndex = findMaxIndex(&count, &[_]u64{});
+    const secondIndex = findMaxIndex(&count, &[_]u64{firstIndex});
+    const thirdIndex = findMaxIndex(&count, &[_]u64{ firstIndex, secondIndex });
+
+    try stdout.print("First index {d} with count {d}\n", .{ firstIndex, count[firstIndex] });
+    try stdout.print("Second index {d} with count {d}\n", .{ secondIndex, count[secondIndex] });
+    try stdout.print("Third index {d} with count {d}\n", .{ thirdIndex, count[thirdIndex] });
+
+    const answer: u128 = firstIndex * secondIndex * thirdIndex;
+
+    try stdout.print("The answer is {d}\n", .{answer});
 
     try stdout.flush();
+}
+pub fn findMaxIndex(buf: []const u64, except: []const u64) u64 {
+    var maxIndex: u64 = 0;
+    var max: u64 = 0;
+    for (buf, 0..) |val, index| {
+        if (val > max and std.mem.indexOfScalar(u64, except, index) == null) {
+            max = val;
+            maxIndex = index;
+        }
+    }
+    return maxIndex;
 }
 pub fn parseU64(buf: []const u8, radix: u8) !u64 {
     var x: u64 = 0;

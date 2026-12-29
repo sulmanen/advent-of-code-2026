@@ -31,10 +31,11 @@ pub fn main(init: std.process.Init) !void {
     const reader = &file_reader.interface;
 
     while (true) {
-        var chunk: [256]u8 = undefined;
+        var chunk: [3]u8 = undefined;
         const n = try reader.readSliceShort(&chunk);
-        const string: []const u8 = chunk[0..n];
         if (n == 0) break;
+
+        const string: []const u8 = chunk[0 .. n - 1];
         const number: u64 = parseU64(string, 10) catch |err| switch (err) {
             error.InvalidChar => {
                 std.debug.print("Warning: Invalid char: {s}\n", .{string});
@@ -46,7 +47,7 @@ pub fn main(init: std.process.Init) !void {
                 continue;
             },
         };
-        try stdout.print("{d}", .{number});
+        try stdout.print("{d}\n", .{number});
     }
 
     try stdout.flush();
@@ -58,7 +59,6 @@ pub fn parseU64(buf: []const u8, radix: u8) !u64 {
         const digit = charToDigit(c);
 
         if (digit >= radix) {
-            std.debug.print("digit {d}", .{digit});
             return error.InvalidChar;
         }
 

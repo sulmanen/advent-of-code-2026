@@ -42,10 +42,18 @@ pub fn main(init: std.process.Init) !void {
     var stdout_buffer: [1024]u8 = undefined;
     var stdout_file_writer: Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
     const stdout = &stdout_file_writer.interface;
-    const distance = totalWaypointDistance(read_buf[0..906]);
+    if (std.mem.eql(u8, assignment, "1")) {
+        const distance = totalWaypointDistance(read_buf[0..906]);
+        try stdout.print("Distance travelled by program: {d}", .{distance});
+    } else if (std.mem.eql(u8, assignment, "2")) {
+        var maxProgram: [906]u8 = @splat(0);
+        maximizeProgramDistance(read_buf[0..906], &maxProgram);
 
-    try stdout.print("Distance travelled by program: {d}", .{distance});
-    try stdout.flush(); // Don't forget to flush!
+        const distance = totalWaypointDistance(&maxProgram);
+        try stdout.print("Maxxed out distance travelled by program: {d}", .{distance});
+    }
+
+    try stdout.flush();
 }
 
 test "next waypoint r to r" {
@@ -77,6 +85,94 @@ test "robot test program vbgyor" {
 test "robot test program vvvvvv" {
     const program = "vvvvvv";
     try std.testing.expectEqual(@as(u64, 35), totalWaypointDistance(program));
+}
+
+test "max program vrvbvg" {
+    const program = "vrvbvg";
+    var maxProgram: [6]u8 = @splat(0);
+    maximizeProgramDistance(program, &maxProgram);
+    try std.testing.expectEqualStrings("rvvvbg", &maxProgram);
+}
+
+test "max program groovyyoyo" {
+    const program = "groovyyoyo";
+    var maxProgram: [10]u8 = @splat(0);
+    maximizeProgramDistance(program, &maxProgram);
+    try std.testing.expectEqual(@as(u64, 55), totalWaypointDistance(&maxProgram));
+}
+test "max program roygbvroygbvroygbv" {
+    const program = "roygbvroygbvroygbv";
+    var maxProgram: [18]u8 = @splat(0);
+    maximizeProgramDistance(program, &maxProgram);
+    try std.testing.expectEqual(@as(u64, 103), totalWaypointDistance(&maxProgram));
+}
+
+pub fn maximizeProgramDistance(program: []const u8, maxProgram: [*]u8) void {
+    var rCount: u64 = 0;
+    var oCount: u64 = 0;
+    var yCount: u64 = 0;
+    var gCount: u64 = 0;
+    var bCount: u64 = 0;
+    var vCount: u64 = 0;
+
+    for (program) |waypoint| {
+        if (waypoint == 'r') {
+            rCount += 1;
+        }
+        if (waypoint == 'o') {
+            oCount += 1;
+        }
+        if (waypoint == 'y') {
+            yCount += 1;
+        }
+        if (waypoint == 'g') {
+            gCount += 1;
+        }
+        if (waypoint == 'b') {
+            bCount += 1;
+        }
+        if (waypoint == 'v') {
+            vCount += 1;
+        }
+    }
+
+    var index: usize = 0;
+
+    while (rCount > 0) {
+        maxProgram[index] = 'r';
+        rCount -= 1;
+        index += 1;
+    }
+
+    while (vCount > 0) {
+        maxProgram[index] = 'v';
+        vCount -= 1;
+        index += 1;
+    }
+
+    while (bCount > 0) {
+        maxProgram[index] = 'b';
+        bCount -= 1;
+        index += 1;
+    }
+
+    while (gCount > 0) {
+        maxProgram[index] = 'g';
+        gCount -= 1;
+        index += 1;
+    }
+
+    while (yCount > 0) {
+        maxProgram[index] = 'y';
+        yCount -= 1;
+        index += 1;
+    }
+
+    while (oCount > 0) {
+        maxProgram[index] = 'o';
+        oCount -= 1;
+        index += 1;
+    }
 }
 
 pub fn totalWaypointDistance(program: []const u8) u64 {

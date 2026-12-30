@@ -4,28 +4,25 @@ const maxInt = std.math.maxInt;
 const _1 = @import("_1");
 
 pub fn main(init: std.process.Init) !void {
-    // This is appropriate for anything that lives as long as the process.
     const arena: std.mem.Allocator = init.arena.allocator();
 
-    // Accessing command line arguments:
     const args = try init.minimal.args.toSlice(arena);
-    const filename = args[1];
-    std.debug.print("Advent of Code 2026 in Zig Day 1 1/2 {s}\n", .{filename});
+    const filename = args[2];
+    const assignment = args[1];
+
+    std.debug.print("Advent of Code 2026 in Zig Day 1 {s}/2 {s}\n\n", .{ assignment, filename });
 
     var threaded: std.Io.Threaded = .init(arena, .{});
     defer threaded.deinit();
     const io = threaded.io();
 
-    // Set up stdout with the Writer interface
     var stdout_buffer: [1024]u8 = undefined;
     var stdout_writer = std.Io.File.stdout().writer(io, &stdout_buffer);
     const stdout = &stdout_writer.interface;
 
-    // Open the file read-only in the current working directory
     var file = try std.Io.Dir.cwd().openFile(io, filename, .{ .mode = .read_only });
     defer file.close(io);
 
-    // Read chunk by chunk until EOF and print each chunk
     var read_buf: [1024]u8 = undefined;
     var file_reader = file.reader(io, &read_buf);
     const reader = &file_reader.interface;
@@ -43,7 +40,6 @@ pub fn main(init: std.process.Init) !void {
                 std.debug.print("Warning: Invalid char: {s}\n", .{string});
                 continue;
             },
-            // Handle other specific errors as needed
             else => {
                 std.debug.print("Unexpected error while processing {s}: {}\n", .{ string, err });
                 continue;
@@ -51,20 +47,36 @@ pub fn main(init: std.process.Init) !void {
         };
         count[number] += 1;
     }
-    const firstIndex = findMaxIndex(&count, &[_]u64{});
-    const secondIndex = findMaxIndex(&count, &[_]u64{firstIndex});
-    const thirdIndex = findMaxIndex(&count, &[_]u64{ firstIndex, secondIndex });
 
-    try stdout.print("First index {d} with count {d}\n", .{ firstIndex, count[firstIndex] });
-    try stdout.print("Second index {d} with count {d}\n", .{ secondIndex, count[secondIndex] });
-    try stdout.print("Third index {d} with count {d}\n", .{ thirdIndex, count[thirdIndex] });
+    if (std.mem.eql(u8, assignment, "1")) {
+        const firstIndex = findMaxIndex(&count, &[_]u64{});
+        const secondIndex = findMaxIndex(&count, &[_]u64{firstIndex});
+        const thirdIndex = findMaxIndex(&count, &[_]u64{ firstIndex, secondIndex });
 
-    const answer: u128 = firstIndex * secondIndex * thirdIndex;
+        try stdout.print("First index {d} with count {d}\n", .{ firstIndex, count[firstIndex] });
+        try stdout.print("Second index {d} with count {d}\n", .{ secondIndex, count[secondIndex] });
+        try stdout.print("Third index {d} with count {d}\n", .{ thirdIndex, count[thirdIndex] });
 
-    try stdout.print("The answer is {d}\n", .{answer});
+        const answer: u128 = firstIndex * secondIndex * thirdIndex;
+
+        try stdout.print("Most common IDs multiplied {d}\n", .{answer});
+    } else if (std.mem.eql(u8, assignment, "2")) {
+        const firstIndex = findMinIndex(&count, &[_]u64{});
+        const secondIndex = findMinIndex(&count, &[_]u64{firstIndex});
+        const thirdIndex = findMinIndex(&count, &[_]u64{ firstIndex, secondIndex });
+
+        try stdout.print("First index {d} with count {d}\n", .{ firstIndex, count[firstIndex] });
+        try stdout.print("Second index {d} with count {d}\n", .{ secondIndex, count[secondIndex] });
+        try stdout.print("Third index {d} with count {d}\n", .{ thirdIndex, count[thirdIndex] });
+
+        const answer: u128 = firstIndex * secondIndex * thirdIndex;
+
+        try stdout.print("Three least prevalent IDs multiplied {d}\n", .{answer});
+    }
 
     try stdout.flush();
 }
+
 pub fn findMaxIndex(buf: []const u64, except: []const u64) u64 {
     var maxIndex: u64 = 0;
     var max: u64 = 0;
@@ -76,6 +88,19 @@ pub fn findMaxIndex(buf: []const u64, except: []const u64) u64 {
     }
     return maxIndex;
 }
+
+pub fn findMinIndex(buf: []const u64, except: []const u64) u64 {
+    var minIndex: u64 = 0;
+    var min: u64 = 999;
+    for (buf, 0..) |val, index| {
+        if (val < min and val != 0 and std.mem.indexOfScalar(u64, except, index) == null) {
+            min = val;
+            minIndex = index;
+        }
+    }
+    return minIndex;
+}
+
 pub fn parseU64(buf: []const u8, radix: u8) !u64 {
     var x: u64 = 0;
 

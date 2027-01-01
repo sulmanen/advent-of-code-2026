@@ -17,7 +17,7 @@ pub fn main(init: std.process.Init) !void {
     var file = try std.Io.Dir.cwd().openFile(io, filename, .{ .mode = .read_only });
     defer file.close(io);
 
-    var read_buf: [2048]u8 = undefined;
+    var read_buf: [20022]u8 = undefined;
     var file_reader = file.reader(io, &read_buf);
     const reader = &file_reader.interface;
     reader.readSliceAll(&read_buf) catch |err| switch (err) {
@@ -36,8 +36,8 @@ pub fn main(init: std.process.Init) !void {
     var stdout_file_writer: Io.File.Writer = .init(.stdout(), io, &stdout_buffer);
     const stdout = &stdout_file_writer.interface;
     if (std.mem.eql(u8, assignment, "1")) {
-        const inputWidth = 141;
-        const squareCount = findSquares(read_buf[0..906], inputWidth);
+        const inputWidth = 142;
+        const squareCount = findSquares(&read_buf, inputWidth);
         try stdout.print("Number of artificial forests is: {d}", .{squareCount});
     } else if (std.mem.eql(u8, assignment, "2")) {}
 
@@ -49,10 +49,12 @@ pub fn findSquares(input: []const u8, forestWidth: u8) u64 {
     for (input, 0..) |maybeTree, index| {
         if (maybeTree == '#') {
             const maxSize = forestWidth - (index % forestWidth);
-            for (2..maxSize) |scanWidth| {
-                if (isArtificialForest(input, index, forestWidth, scanWidth)) {
+            var size: u64 = 2;
+            while (size <= maxSize) {
+                if (isArtificialForest(input, index, forestWidth, size)) {
                     squareCount += 1;
                 }
+                size += 1;
             }
         }
     }

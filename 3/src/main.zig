@@ -37,25 +37,30 @@ pub fn main(init: std.process.Init) !void {
     const stdout = &stdout_file_writer.interface;
     if (std.mem.eql(u8, assignment, "1")) {
         const inputWidth = 142;
-        const squareCount = findSquares(&read_buf, inputWidth);
+        const squareCount = findSquares(&read_buf, inputWidth, false);
         try stdout.print("Number of artificial forests is: {d}", .{squareCount});
-    } else if (std.mem.eql(u8, assignment, "2")) {}
+    } else if (std.mem.eql(u8, assignment, "2")) {
+        const inputWidth = 142;
+        const squareCount = findSquares(&read_buf, inputWidth, true);
+        try stdout.print("Number of artificial forests including all rotations is: {d}", .{squareCount});
+    }
 
     try stdout.flush();
 }
 
-pub fn findSquares(input: []const u8, forestWidth: u8) u64 {
+pub fn findSquares(input: []const u8, forestWidth: u8, rotated: bool) u64 {
     var squareCount: u64 = 0;
-    for (input, 0..) |maybeTree, index| {
-        if (maybeTree == '#') {
-            const maxSize = forestWidth - (index % forestWidth);
-            var size: u64 = 2;
-            while (size <= maxSize) {
-                if (isArtificialForest(input, index, forestWidth, size)) {
-                    squareCount += 1;
-                }
-                size += 1;
+    for (input, 0..) |_, index| {
+        const maxSize = forestWidth - (index % forestWidth);
+        var size: u64 = 2;
+        while (size <= maxSize) {
+            if (isArtificialForest(input, index, forestWidth, size)) {
+                squareCount += 1;
             }
+            if (rotated) {
+                squareCount += findAllRotatedArtificialForests(input, index, forestWidth, size);
+            }
+            size += 1;
         }
     }
     return squareCount;
@@ -102,6 +107,10 @@ fn isBottomRightTree(input: []const u8, index: usize, forestWidth: u8, scanWidth
 }
 
 fn isArtificialForest(input: []const u8, index: usize, forestWidth: u8, scanWidth: usize) bool {
+    if (input[index] != '#') {
+        return false;
+    }
+
     if (!isTopRightTree(input, index, forestWidth, scanWidth)) {
         return false;
     }
@@ -115,6 +124,95 @@ fn isArtificialForest(input: []const u8, index: usize, forestWidth: u8, scanWidt
     }
 
     return true;
+}
+
+fn isTopLeftInsideForest(index: usize, forestWidth: u8, rotation: u64) bool {
+    return (index % forestWidth) < ((index + rotation) % forestWidth);
+}
+
+fn isTopLeftRotatedTree(input: []const u8, index: usize, forestWidth: u8, rotation: u64) bool {
+    const topLeftIndex = index + rotation;
+    if (topLeftIndex >= input.len or !isTopLeftInsideForest(index, forestWidth, rotation)) {
+        return false;
+    }
+
+    if (input[topLeftIndex] != '#') {
+        return false;
+    }
+
+    return true;
+}
+
+fn isTopRightRotatedTree(input: []const u8, index: usize, forestWidth: u8, scanWidth: usize, rotation: u64) bool {
+    const topRightIndex = index + scanWidth - 1 + rotation * forestWidth;
+    if (topRightIndex >= input.len or !isTopRightInsideForest(index, forestWidth, scanWidth)) {
+        return false;
+    }
+
+    if (input[topRightIndex] != '#') {
+        return false;
+    }
+    return true;
+}
+
+fn isBottomLeftRotatedTree(input: []const u8, index: usize, forestWidth: u8, scanWidth: usize, rotation: u64) bool {
+    const bottomLeftIndex = index + ((scanWidth - 1) * forestWidth) - forestWidth * rotation;
+
+    if (bottomLeftIndex >= input.len) {
+        return false;
+    }
+
+    if (input[bottomLeftIndex] != '#') {
+        return false;
+    }
+
+    return true;
+}
+
+fn isBottomRightRotatedTree(input: []const u8, index: usize, forestWidth: u8, scanWidth: usize, rotation: u64) bool {
+    const bottomRightIndex = index + (scanWidth - 1) * forestWidth + scanWidth - 1 - rotation;
+    if (bottomRightIndex >= input.len) {
+        return false;
+    }
+
+    if (input[bottomRightIndex] != '#') {
+        return false;
+    }
+    return true;
+}
+
+fn isRotatedArtificialForest(input: []const u8, index: usize, forestWidth: u8, scanWidth: usize, rotation: u64) bool {
+    if (!isTopLeftRotatedTree(input, index, forestWidth, rotation)) {
+        return false;
+    }
+
+    if (!isTopRightRotatedTree(input, index, forestWidth, scanWidth, rotation)) {
+        return false;
+    }
+
+    if (!isBottomLeftRotatedTree(input, index, forestWidth, scanWidth, rotation)) {
+        return false;
+    }
+
+    if (!isBottomRightRotatedTree(input, index, forestWidth, scanWidth, rotation)) {
+        return false;
+    }
+
+    return true;
+}
+
+fn findAllRotatedArtificialForests(input: []const u8, index: usize, forestWidth: u8, scanWidth: usize) u64 {
+    var rotation: u64 = 1;
+    const maxRotation: u64 = scanWidth - 2;
+    var squareCount: u64 = 0;
+
+    while (rotation <= maxRotation) {
+        if (isRotatedArtificialForest(input, index, forestWidth, scanWidth, rotation)) {
+            squareCount += 1;
+        }
+        rotation += 1;
+    }
+    return squareCount;
 }
 
 test "top right inside forest scanWidth 1" {
@@ -206,5 +304,84 @@ test "find five squares" {
         \\#.#.#
     ;
 
-    try std.testing.expectEqual(@as(u64, 5), findSquares(input, 6));
+    try std.testing.expectEqual(@as(u64, 5), findSquares(input, 6, false));
+}
+
+test "find rotated square by one" {
+    const input =
+        \\.#...
+        \\....#
+        \\.....
+        \\#....
+        \\...#.
+    ;
+    try std.testing.expectEqual(@as(u64, 1), findSquares(input, 6, true));
+}
+
+test "find rotated top left tree by one" {
+    const input =
+        \\.#...
+        \\....#
+        \\.....
+        \\#....
+        \\...#.
+    ;
+    try std.testing.expectEqual(true, isTopLeftRotatedTree(input, 0, 6, 1));
+}
+
+test "find rotated top right tree by one" {
+    const input =
+        \\.#...
+        \\....#
+        \\.....
+        \\#....
+        \\...#.
+    ;
+    try std.testing.expectEqual(true, isTopRightRotatedTree(input, 0, 6, 5, 1));
+}
+
+test "find rotated bottom left tree by one" {
+    const input =
+        \\.#...
+        \\....#
+        \\.....
+        \\#....
+        \\...#.
+    ;
+    try std.testing.expectEqual(true, isBottomLeftRotatedTree(input, 0, 6, 5, 1));
+}
+
+test "find rotated bottom right tree by one" {
+    const input =
+        \\.#...
+        \\....#
+        \\.....
+        \\#....
+        \\...#.
+    ;
+    try std.testing.expectEqual(true, isBottomLeftRotatedTree(input, 0, 6, 5, 1));
+}
+
+test "find rotated square by two" {
+    const input =
+        \\..#..
+        \\.....
+        \\#...#
+        \\.....
+        \\..#..
+    ;
+    try std.testing.expectEqual(@as(u64, 1), findSquares(input, 6, true));
+}
+
+test "find bigger rotated square" {
+    const input =
+        \\....#..
+        \\.......
+        \\#......
+        \\.......
+        \\......#
+        \\.......
+        \\..#....
+    ;
+    try std.testing.expectEqual(@as(u64, 1), findSquares(input, 8, true));
 }
